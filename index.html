@@ -1,0 +1,1596 @@
+<!DOCTYPE html>
+<html lang="en" class="dark" data-theme="navy" data-density="comfy">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DarkImpulse — AoC 2026</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* ==================== 4 SWITCHABLE THEMES ==================== */
+        :root, [data-theme="navy"] {
+            --bg-base: #03132D;
+            --bg-surface: #071A3E;
+            --bg-elevated: #0A214B;
+            --border: rgba(148, 163, 184, 0.14);
+            --border-strong: rgba(148, 163, 184, 0.28);
+            --text-primary: #F8FAFC;
+            --text-muted: #94A3B8;
+            --emerald: #10B981;
+            --amber: #F59E0B;
+            --cyan: #38BDF8;
+            --violet: #A855F7;
+            --rose: #F43F5E;
+            --row-hover: rgba(56, 189, 248, 0.05);
+            --col-hover: rgba(56, 189, 248, 0.08);
+        }
+        [data-theme="oled"] {
+            --bg-base: #050507;
+            --bg-surface: #0C0C10;
+            --bg-elevated: #14141A;
+            --border: rgba(255, 255, 255, 0.1);
+            --border-strong: rgba(255, 255, 255, 0.22);
+            --text-primary: #FAFAFA;
+            --text-muted: #A1A1AA;
+            --emerald: #10B981;
+            --amber: #F59E0B;
+            --cyan: #38BDF8;
+            --violet: #C084FC;
+            --rose: #FB7185;
+            --row-hover: rgba(255, 255, 255, 0.03);
+            --col-hover: rgba(255, 255, 255, 0.06);
+        }
+        [data-theme="emerald"] {
+            --bg-base: #041B15;
+            --bg-surface: #072820;
+            --bg-elevated: #0B352A;
+            --border: rgba(52, 211, 153, 0.16);
+            --border-strong: rgba(52, 211, 153, 0.32);
+            --text-primary: #ECFDF5;
+            --text-muted: #6EE7B7;
+            --emerald: #10B981;
+            --amber: #FBBF24;
+            --cyan: #2DD4BF;
+            --violet: #A78BFA;
+            --rose: #FB7185;
+            --row-hover: rgba(16, 185, 129, 0.07);
+            --col-hover: rgba(16, 185, 129, 0.11);
+        }
+        [data-theme="contrast"] {
+            --bg-base: #020617;
+            --bg-surface: #0F172A;
+            --bg-elevated: #1E293B;
+            --border: rgba(203, 213, 225, 0.35);
+            --border-strong: rgba(248, 250, 252, 0.65);
+            --text-primary: #FFFFFF;
+            --text-muted: #CBD5E1;
+            --emerald: #4ADE80;
+            --amber: #FACC15;
+            --cyan: #38BDF8;
+            --violet: #E879F9;
+            --rose: #FB7185;
+            --row-hover: rgba(255, 255, 255, 0.08);
+            --col-hover: rgba(255, 255, 255, 0.12);
+        }
+
+        [data-density="comfy"] { --cell-size: 32px; --cell-pad: 4px; }
+        [data-density="compact"] { --cell-size: 25px; --cell-pad: 2px; }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-primary);
+            min-height: 100vh;
+            font-variant-numeric: tabular-nums;
+            overflow-x: hidden;
+        }
+
+        .surface { background-color: var(--bg-surface); border: 1px solid var(--border); }
+        .elevated { background-color: var(--bg-elevated); border: 1px solid var(--border); }
+        .glass { background: rgba(7, 26, 62, 0.78); backdrop-filter: blur(14px); border: 1px solid var(--border); }
+        [data-theme="oled"] .glass { background: rgba(12, 12, 16, 0.85); }
+        [data-theme="emerald"] .glass { background: rgba(7, 40, 32, 0.85); }
+
+        /* Slim Scrollbars */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 9999px; }
+
+        /* Matrix Performance & Cell States */
+        #matrix-scroll { contain: layout style paint; }
+        .ticket-cell {
+            width: var(--cell-size);
+            height: var(--cell-size);
+            contain: layout style paint;
+            transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.12s ease, border-color 0.12s ease;
+        }
+        .ticket-cell:not(.locked):active { transform: scale(0.84); }
+        .ticket-cell.done {
+            background-color: rgba(16, 185, 129, 0.2);
+            border-color: var(--emerald);
+            color: var(--emerald);
+            box-shadow: 0 0 8px rgba(16, 185, 129, 0.22);
+        }
+        .ticket-cell.dibs {
+            background-color: rgba(245, 158, 11, 0.18);
+            border-color: var(--amber);
+            color: var(--amber);
+        }
+        .ticket-cell.empty {
+            background-color: rgba(15, 23, 42, 0.35);
+            border-color: var(--border);
+        }
+        .ticket-cell.upcoming {
+            background-image: repeating-linear-gradient(45deg, rgba(148,163,184,0.08) 0, rgba(148,163,184,0.08) 3px, transparent 3px, transparent 6px);
+        }
+        .ticket-cell.diff-ring {
+            box-shadow: 0 0 0 2px var(--rose), 0 0 10px rgba(244, 63, 94, 0.5) !important;
+            border-color: var(--rose) !important;
+        }
+        .ticket-cell.locked { opacity: 0.55; cursor: not-allowed; }
+
+        /* Crosshair Highlight */
+        .col-hl { background-color: var(--col-hover) !important; }
+        tr.m-row:hover { background-color: var(--row-hover); }
+        tr.me-row td:first-child { box-shadow: inset 2px 0 0 var(--cyan); }
+
+        /* Prominent Vertical Section Dividers */
+        .div-col { width: 16px; min-width: 16px; padding: 0 !important; position: relative; }
+        .div-line-1 {
+            position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; transform: translateX(-50%);
+            background: linear-gradient(180deg, var(--cyan), var(--violet));
+            box-shadow: 0 0 8px rgba(168, 85, 247, 0.5);
+        }
+        .div-line-2 {
+            position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; transform: translateX(-50%);
+            background: linear-gradient(180deg, var(--violet) 0%, var(--amber) 55%, var(--rose) 100%);
+            box-shadow: 0 0 12px rgba(245, 158, 11, 0.75);
+        }
+
+        /* Slide-over Drawer Transitions */
+        .drawer-panel { transform: translateX(100%); transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1); }
+        .drawer-open .drawer-panel { transform: translateX(0); }
+
+        /* Spoiler Blur */
+        .spoiler { filter: blur(5px); background: rgba(148, 163, 184, 0.2); padding: 0 4px; border-radius: 4px; cursor: pointer; transition: filter 0.15s; }
+        .spoiler.open { filter: blur(0); background: rgba(56, 189, 248, 0.16); }
+
+        /* Print Scoreboard */
+        @media print {
+            body { background: #fff !important; color: #000 !important; }
+            .no-print, #login-gate, #toast-root, #ctx-menu, #confetti { display: none !important; }
+            .surface, .elevated, .glass { background: #fff !important; border: 1px solid #cbd5e1 !important; color: #000 !important; }
+            * { color: #000 !important; }
+        }
+    </style>
+</head>
+<body class="font-sans antialiased selection:bg-sky-400 selection:text-slate-950">
+
+    <!-- Confetti Canvas -->
+    <canvas id="confetti" class="fixed inset-0 pointer-events-none z-[95]"></canvas>
+
+    <!-- Toast Stack -->
+    <div id="toast-root" aria-live="polite" class="fixed bottom-4 right-4 z-[90] flex flex-col gap-2 max-w-xs"></div>
+
+    <!-- Floating Context Menu -->
+    <div id="ctx-menu" class="fixed z-[88] hidden min-w-[175px] p-1 rounded-xl elevated shadow-2xl text-xs space-y-0.5">
+        <div id="ctx-title" class="px-2.5 py-1 font-mono text-[10px] text-slate-400 border-b border-slate-700/50 mb-0.5"></div>
+        <button data-ctx="done" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-emerald-500/15 text-emerald-300 flex justify-between"><span>Mark Done</span><span class="font-mono text-[10px] opacity-60">✓</span></button>
+        <button data-ctx="dibs" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-amber-500/15 text-amber-300 flex justify-between"><span>Claim Dibs</span><span class="font-mono text-[10px] opacity-60">⚑</span></button>
+        <button data-ctx="clear" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-rose-500/15 text-rose-300 flex justify-between"><span>Clear</span><span class="font-mono text-[10px] opacity-60">✕</span></button>
+        <div class="border-t border-slate-700/50 my-0.5"></div>
+        <button data-ctx="notes" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-sky-500/15 text-sky-300">Open Notes</button>
+        <button data-ctx="copy" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-700/40 text-slate-300">Copy Ticket ID</button>
+    </div>
+
+    <!-- ==================== 1. GLASSMORPHIC LOGIN GATE ==================== -->
+    <div id="login-gate" class="min-h-screen flex items-center justify-center p-4">
+        <div class="w-full max-w-sm glass rounded-2xl p-6 shadow-2xl space-y-5">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2L4 6v6c0 5.25 3.4 10.15 8 11.5 4.6-1.35 8-6.25 8-11.5V6l-8-4z"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/></svg>
+                    </div>
+                    <div>
+                        <h1 class="text-sm font-bold tracking-tight text-white">DarkImpulse</h1>
+                        <p class="text-[11px] font-mono text-slate-400">AoC 2026 Tracker</p>
+                    </div>
+                </div>
+                <span id="login-sync-badge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                    <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span><span>Syncing</span>
+                </span>
+            </div>
+
+            <div id="lockout-box" class="hidden p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs font-mono text-rose-300 text-center"></div>
+
+            <form id="login-form" class="space-y-4">
+                <!-- Member Selector Pills -->
+                <div class="grid grid-cols-4 gap-1.5" id="member-pills">
+                    <button type="button" data-u="a56" class="m-pill py-2 rounded-xl font-mono text-xs font-semibold border border-sky-400 bg-sky-500/20 text-sky-200 transition">a56</button>
+                    <button type="button" data-u="a07" class="m-pill py-2 rounded-xl font-mono text-xs font-semibold surface text-slate-400 hover:text-white transition">a07</button>
+                    <button type="button" data-u="a45" class="m-pill py-2 rounded-xl font-mono text-xs font-semibold surface text-slate-400 hover:text-white transition">a45</button>
+                    <button type="button" data-u="a18" class="m-pill py-2 rounded-xl font-mono text-xs font-semibold surface text-slate-400 hover:text-white transition">a18</button>
+                </div>
+
+                <!-- Passcode -->
+                <div class="space-y-1">
+                    <div class="flex justify-between text-[11px]">
+                        <span class="text-slate-400 font-medium">Passcode</span>
+                        <span id="caps-warn" class="hidden font-mono text-amber-400">CAPS ON</span>
+                    </div>
+                    <div class="relative">
+                        <input id="login-pass" type="password" required autocomplete="current-password" placeholder="••••••••"
+                            class="w-full pl-3.5 pr-10 py-2.5 rounded-xl surface text-sm font-mono text-white placeholder-slate-600 focus:outline-none focus:border-sky-400">
+                        <button type="button" id="eye-btn" class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-white" aria-label="Toggle visibility">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Canvas CAPTCHA -->
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between text-[11px]">
+                        <span class="text-slate-400 font-medium">Verification</span>
+                        <div class="flex gap-2.5 font-mono">
+                            <button type="button" id="cap-audio" class="text-slate-400 hover:text-emerald-400" title="Audio readout">🔊</button>
+                            <button type="button" id="cap-refresh" class="text-slate-400 hover:text-sky-400" title="Refresh">↻</button>
+                        </div>
+                    </div>
+                    <div class="flex gap-2">
+                        <canvas id="cap-canvas" width="164" height="46" class="rounded-xl border border-slate-700/80 bg-slate-950 shrink-0 cursor-pointer"></canvas>
+                        <input id="cap-input" type="text" maxlength="6" required autocomplete="off" placeholder="CODE"
+                            class="w-full px-3 py-2 rounded-xl surface text-sm font-mono uppercase tracking-widest text-white placeholder-slate-600 focus:outline-none focus:border-sky-400">
+                    </div>
+                </div>
+
+                <label class="flex items-center gap-2 text-xs text-slate-400 cursor-pointer select-none">
+                    <input id="login-rem" type="checkbox" checked class="w-3.5 h-3.5 rounded accent-sky-400">
+                    <span>Remember me (24h)</span>
+                </label>
+
+                <div id="login-err" class="hidden p-2 rounded-lg bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300"></div>
+
+                <button id="login-btn" type="submit" class="w-full py-2.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-bold text-sm transition active:scale-[0.99]">
+                    Sign In
+                </button>
+            </form>
+
+            <div class="flex items-center justify-between pt-2 border-t border-slate-800/80 text-[10px] font-mono text-slate-500">
+                <span>SHA-256 • RBAC</span>
+                <button type="button" id="demo-hint-btn" class="hover:text-slate-300">Default passcodes?</button>
+            </div>
+            <div id="demo-hint-box" class="hidden text-[10px] font-mono text-slate-400 bg-slate-950/60 p-2 rounded-lg border border-slate-800">
+                a56: admin56 • a07: elf07 • a45: elf45 • a18: elf18
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 2. EXECUTIVE WORKSPACE ==================== -->
+    <div id="app-shell" class="hidden min-h-screen flex flex-col">
+
+        <!-- TOP 56px NAVBAR -->
+        <header class="sticky top-0 z-40 h-14 glass border-x-0 border-t-0 px-3 sm:px-5 flex items-center justify-between gap-3">
+            <!-- Left: Emblem + Sync + Presence -->
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="flex items-center gap-2 shrink-0">
+                    <div class="w-7 h-7 rounded-lg bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2L4 6v6c0 5.25 3.4 10.15 8 11.5 4.6-1.35 8-6.25 8-11.5V6l-8-4z"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/></svg>
+                    </div>
+                    <span class="font-bold text-sm tracking-tight text-white hidden sm:inline">DarkImpulse</span>
+                </div>
+
+                <!-- Live Sync Pill + Online Dots -->
+                <div class="flex items-center gap-2">
+                    <div id="sync-pill" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                        <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+                        <span id="sync-label">Syncing</span>
+                    </div>
+                    <div id="presence-dots" class="hidden md:flex items-center -space-x-1"></div>
+                </div>
+            </div>
+
+            <!-- Center: 3 Clean View Tabs -->
+            <nav class="flex items-center p-0.5 rounded-xl surface no-print">
+                <button data-tab="matrix" class="nav-tab px-3 py-1 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 transition">Matrix</button>
+                <button data-tab="focus" class="nav-tab px-3 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">Focus</button>
+                <button data-tab="stats" class="nav-tab px-3 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">Stats</button>
+            </nav>
+
+            <!-- Right: Compact Icon Triggers -->
+            <div class="flex items-center gap-1.5 no-print">
+                <button id="btn-chat" title="Walkie-Talkie Chat" class="relative w-8 h-8 rounded-lg surface flex items-center justify-center text-slate-300 hover:text-emerald-400 hover:border-emerald-400/40 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+                    <span id="chat-badge" class="hidden absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-[9px] font-mono font-bold text-white flex items-center justify-center">0</span>
+                </button>
+                <button id="btn-activity" title="Activity Feed" class="w-8 h-8 rounded-lg surface flex items-center justify-center text-slate-300 hover:text-sky-400 hover:border-sky-400/40 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                </button>
+                <button id="btn-sfx" title="Toggle Sound" class="w-8 h-8 rounded-lg surface flex items-center justify-center text-slate-300 hover:text-white transition text-xs">🔊</button>
+                <button id="btn-theme" title="Cycle Theme (Navy / OLED / Emerald / Contrast)" class="w-8 h-8 rounded-lg surface flex items-center justify-center text-slate-300 hover:text-white transition text-xs">🎨</button>
+                <button id="btn-account" title="Admin / Account" class="h-8 px-2.5 rounded-lg surface flex items-center gap-1.5 font-mono text-xs text-sky-300 hover:border-sky-400/50 transition">
+                    <span id="nav-user">a56</span>
+                    <span id="nav-admin-dot" class="hidden w-1.5 h-1.5 rounded-full bg-rose-400" title="Admin"></span>
+                </button>
+                <button id="btn-logout" title="Logout" class="w-8 h-8 rounded-lg surface flex items-center justify-center text-slate-400 hover:text-rose-400 hover:border-rose-400/40 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- COMPACT STATUS BANNERS (Only shown when active) -->
+        <div id="banners-wrap" class="max-w-[1600px] w-full mx-auto px-3 sm:px-5 pt-2.5 space-y-2 empty:hidden">
+            <div id="banner-broadcast" class="hidden px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between text-xs text-amber-200">
+                <span class="flex items-center gap-2"><span class="font-mono text-[10px] font-bold text-amber-400">BROADCAST</span><span id="banner-broadcast-txt"></span></span>
+                <button onclick="this.parentElement.classList.add('hidden')" class="text-slate-400 hover:text-white">✕</button>
+            </div>
+            <div id="banner-viewas" class="hidden px-3.5 py-1.5 rounded-xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-between text-xs text-purple-200 no-print">
+                <span class="font-mono">Previewing as <strong id="banner-viewas-name"></strong></span>
+                <button id="exit-viewas" class="px-2 py-0.5 rounded bg-purple-500 text-white font-semibold text-[11px]">Exit</button>
+            </div>
+            <div id="banner-frozen" class="hidden px-3.5 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-200 font-mono">
+                🔒 Board Frozen — Read-only for members
+            </div>
+        </div>
+
+        <!-- MAIN CONTAINER -->
+        <main class="max-w-[1600px] w-full mx-auto px-3 sm:px-5 py-4 space-y-4 flex-1">
+
+            <!-- SLIM 4-TILE KPI STRIP -->
+            <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <!-- KPI 1: Crew Total + SVG Ring -->
+                <div class="surface rounded-xl px-4 py-3 flex items-center justify-between">
+                    <div>
+                        <div class="text-[11px] text-slate-400 font-medium">Crew Tickets</div>
+                        <div class="mt-0.5 flex items-baseline gap-1 font-mono">
+                            <span id="kpi-total" class="text-xl font-bold text-white">0</span>
+                            <span id="kpi-max" class="text-xs text-slate-500">/176</span>
+                        </div>
+                    </div>
+                    <svg class="w-10 h-10 -rotate-90 shrink-0" viewBox="0 0 40 40">
+                        <circle cx="20" cy="20" r="16" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="4"/>
+                        <circle id="kpi-ring" cx="20" cy="20" r="16" fill="none" stroke="#10B981" stroke-width="4" stroke-linecap="round" stroke-dasharray="100.5" stroke-dashoffset="100.5" class="transition-all duration-300"/>
+                    </svg>
+                </div>
+
+                <!-- KPI 2: Not Home Alone Badge -->
+                <div class="surface rounded-xl px-4 py-3 flex items-center justify-between">
+                    <div class="min-w-0">
+                        <div class="text-[11px] text-slate-400 font-medium">Not Home Alone</div>
+                        <div class="mt-0.5 flex items-baseline gap-1.5 font-mono">
+                            <span id="kpi-nha" class="text-xl font-bold text-white">0</span>
+                            <span class="text-xs text-slate-500">/96 daily</span>
+                        </div>
+                    </div>
+                    <span id="kpi-nha-badge" class="font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">0/4</span>
+                </div>
+
+                <!-- KPI 3: Top of the Class -->
+                <div class="surface rounded-xl px-4 py-3 flex items-center justify-between">
+                    <div class="min-w-0">
+                        <div class="text-[11px] text-slate-400 font-medium">Top of Class</div>
+                        <div class="mt-0.5 flex items-baseline gap-2 font-mono">
+                            <span id="kpi-leader" class="text-xl font-bold text-sky-300">—</span>
+                            <span id="kpi-leader-score" class="text-xs text-slate-400">0</span>
+                        </div>
+                    </div>
+                    <span class="text-lg">🏆</span>
+                </div>
+
+                <!-- KPI 4: Countdown -->
+                <div class="surface rounded-xl px-4 py-3 flex items-center justify-between">
+                    <div>
+                        <div class="text-[11px] text-slate-400 font-medium">Dec 31 Cutoff</div>
+                        <div id="kpi-countdown" class="mt-0.5 font-mono text-lg font-bold text-white">--d --h --m</div>
+                    </div>
+                    <span class="text-slate-500 font-mono text-xs">2026</span>
+                </div>
+            </section>
+
+            <!-- ==================== VIEW 1: MATRIX ==================== -->
+            <section id="view-matrix" class="surface rounded-2xl overflow-hidden">
+                <!-- Compact Toolbar -->
+                <div class="px-3.5 py-2.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2 no-print">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <!-- Search -->
+                        <div class="relative">
+                            <input id="search-input" type="text" placeholder="Search (/)" class="w-32 sm:w-40 pl-7 pr-2 py-1 rounded-lg elevated text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-400">
+                            <svg class="w-3.5 h-3.5 text-slate-500 absolute left-2 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        </div>
+                        <!-- Smart Filter Pills -->
+                        <div id="filter-bar" class="flex items-center gap-1"></div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <!-- Quick-Jump Pills -->
+                        <div class="hidden xl:flex items-center gap-1 font-mono text-[10px]">
+                            <button onclick="jumpGroup('daily')" class="px-2 py-1 rounded-md bg-sky-500/10 text-sky-300 border border-sky-500/25 hover:bg-sky-500/20">Daily 24</button>
+                            <button onclick="jumpGroup('sidequest')" class="px-2 py-1 rounded-md bg-purple-500/10 text-purple-300 border border-purple-500/25 hover:bg-purple-500/20">SQ 10</button>
+                            <button onclick="jumpGroup('social')" class="px-2 py-1 rounded-md bg-amber-500/10 text-amber-300 border border-amber-500/25 hover:bg-amber-500/20">Social 10</button>
+                        </div>
+
+                        <!-- Compare Dropdown -->
+                        <select id="compare-select" class="px-2 py-1 rounded-lg elevated text-[11px] font-mono text-slate-300 focus:outline-none">
+                            <option value="">Diff: Off</option>
+                            <option value="a56">vs a56</option>
+                            <option value="a07">vs a07</option>
+                            <option value="a45">vs a45</option>
+                            <option value="a18">vs a18</option>
+                        </select>
+
+                        <!-- Density Toggle -->
+                        <button id="density-btn" class="px-2 py-1 rounded-lg elevated text-[11px] font-mono text-slate-300 hover:text-white" title="Toggle Density">Comfy</button>
+
+                        <!-- Undo / Redo -->
+                        <div class="inline-flex rounded-lg elevated p-0.5">
+                            <button id="btn-undo" disabled title="Undo (Ctrl+Z)" class="px-1.5 py-0.5 text-xs text-slate-400 hover:text-white disabled:opacity-30">↶</button>
+                            <button id="btn-redo" disabled title="Redo (Ctrl+Y)" class="px-1.5 py-0.5 text-xs text-slate-400 hover:text-white disabled:opacity-30">↷</button>
+                        </div>
+
+                        <button onclick="openModal('shortcuts-modal')" title="Shortcuts (?)" class="px-2 py-1 rounded-lg elevated text-[11px] font-mono text-slate-400 hover:text-white">?</button>
+                    </div>
+                </div>
+
+                <!-- Matrix Table Container -->
+                <div id="matrix-scroll" class="overflow-x-auto max-h-[66vh] overflow-y-auto relative">
+                    <div id="matrix-root" class="min-w-max"></div>
+                </div>
+            </section>
+
+            <!-- ==================== VIEW 2: FOCUS (PERSONAL CHECKLIST) ==================== -->
+            <section id="view-focus" class="hidden space-y-5"></section>
+
+            <!-- ==================== VIEW 3: STATS (LEADERBOARD & ANALYTICS) ==================== -->
+            <section id="view-stats" class="hidden space-y-4"></section>
+        </main>
+    </div>
+
+    <!-- ==================== SLIDE-OVER: WALKIE-TALKIE CHAT ==================== -->
+    <div id="drawer-chat" class="fixed inset-0 z-50 hidden justify-end bg-black/50 backdrop-blur-xs no-print">
+        <div class="drawer-panel w-full max-w-sm h-full elevated border-y-0 border-r-0 p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
+                <span class="font-bold text-sm text-white flex items-center gap-2">📻 Walkie-Talkie <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span></span>
+                <div class="flex items-center gap-2">
+                    <button id="btn-buzz" class="px-2 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 font-mono text-[10px] font-bold hover:bg-amber-500/25">🔔 Buzz</button>
+                    <button onclick="closeDrawer('drawer-chat')" class="text-slate-400 hover:text-white">✕</button>
+                </div>
+            </div>
+            <div id="chat-list" class="flex-1 overflow-y-auto space-y-2 text-xs pr-1"></div>
+            <form id="chat-form" class="flex gap-1.5">
+                <input id="chat-input" type="text" maxlength="200" required placeholder="Transmit..." class="flex-1 px-3 py-2 rounded-xl surface text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400">
+                <button type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">Send</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== SLIDE-OVER: ACTIVITY FEED ==================== -->
+    <div id="drawer-activity" class="fixed inset-0 z-50 hidden justify-end bg-black/50 backdrop-blur-xs no-print">
+        <div class="drawer-panel w-full max-w-sm h-full elevated border-y-0 border-r-0 p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
+                <span class="font-bold text-sm text-white">Live Activity</span>
+                <button onclick="closeDrawer('drawer-activity')" class="text-slate-400 hover:text-white">✕</button>
+            </div>
+            <div id="activity-list" class="flex-1 overflow-y-auto space-y-1.5 text-xs pr-1"></div>
+        </div>
+    </div>
+
+    <!-- ==================== SLIDE-OVER: TICKET NOTES ==================== -->
+    <div id="drawer-notes" class="fixed inset-0 z-50 hidden justify-end bg-black/50 backdrop-blur-xs no-print">
+        <div class="drawer-panel w-full max-w-sm h-full elevated border-y-0 border-r-0 p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
+                <div>
+                    <div id="notes-code" class="font-mono text-[10px] text-sky-400"></div>
+                    <h3 id="notes-title" class="font-bold text-sm text-white"></h3>
+                </div>
+                <button onclick="closeDrawer('drawer-notes')" class="text-slate-400 hover:text-white">✕</button>
+            </div>
+            <div id="notes-preview" class="p-3 rounded-xl surface text-xs text-slate-200 min-h-[80px] whitespace-pre-wrap leading-relaxed"></div>
+            <form id="notes-form" class="space-y-2">
+                <textarea id="notes-input" rows="4" placeholder="Hints... wrap spoilers in ||spoiler||" class="w-full p-2.5 rounded-xl surface text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"></textarea>
+                <button type="submit" class="w-full py-2 rounded-xl bg-sky-400 text-slate-950 font-bold text-xs">Save Note</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: ADMIN / MY ACCOUNT (TABBED) ==================== -->
+    <div id="account-modal" class="fixed inset-0 z-[70] hidden items-center justify-center p-4 bg-black/70 backdrop-blur-xs no-print">
+        <div class="elevated rounded-2xl max-w-xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
+                <div class="flex items-center gap-2" id="modal-tabs">
+                    <button data-mtab="profile" class="mtab-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300">Account</button>
+                    <button data-mtab="admin-ctrl" class="mtab-btn admin-only hidden px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white">Controls</button>
+                    <button data-mtab="admin-crew" class="mtab-btn admin-only hidden px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white">Crew</button>
+                    <button data-mtab="admin-data" class="mtab-btn admin-only hidden px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white">Data</button>
+                </div>
+                <button onclick="closeModal('account-modal')" class="text-slate-400 hover:text-white">✕</button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-4 text-xs">
+                <!-- TAB 1: Profile & Summary -->
+                <div id="mtab-profile" class="mtab-pane space-y-4">
+                    <form id="pass-form" class="space-y-2.5">
+                        <div class="font-semibold text-white">Change Passcode</div>
+                        <input id="p-cur" type="password" required placeholder="Current passcode" class="w-full px-3 py-2 rounded-xl surface font-mono text-white">
+                        <div class="grid grid-cols-2 gap-2">
+                            <input id="p-new" type="password" minlength="4" required placeholder="New (min 4)" class="px-3 py-2 rounded-xl surface font-mono text-white">
+                            <input id="p-cnf" type="password" minlength="4" required placeholder="Confirm" class="px-3 py-2 rounded-xl surface font-mono text-white">
+                        </div>
+                        <button type="submit" class="w-full py-2 rounded-xl bg-sky-400 text-slate-950 font-bold">Update Passcode</button>
+                    </form>
+                    <div class="pt-3 border-t border-[var(--border)] flex gap-2">
+                        <button onclick="copySummary('discord')" class="flex-1 py-2 rounded-xl surface text-sky-300 font-semibold hover:border-sky-400/50">Copy Discord Summary</button>
+                        <button onclick="copySummary('whatsapp')" class="flex-1 py-2 rounded-xl surface text-emerald-300 font-semibold hover:border-emerald-400/50">Copy WhatsApp Summary</button>
+                        <button onclick="window.print()" class="px-3 py-2 rounded-xl surface text-slate-300 hover:text-white" title="Print PDF">🖨️</button>
+                    </div>
+                </div>
+
+                <!-- TAB 2: Admin Controls -->
+                <div id="mtab-admin-ctrl" class="mtab-pane hidden space-y-3">
+                    <form id="adm-broadcast-form" class="p-3 rounded-xl surface space-y-2">
+                        <div class="font-semibold text-white">Broadcast Banner</div>
+                        <div class="flex gap-1.5">
+                            <input id="adm-broadcast-in" type="text" placeholder="Message..." class="flex-1 px-2.5 py-1.5 rounded-lg elevated text-white">
+                            <button type="submit" class="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-bold">Set</button>
+                            <button type="button" onclick="setBroadcast('')" class="px-2.5 py-1.5 rounded-lg elevated text-slate-400">Clear</button>
+                        </div>
+                    </form>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div class="p-3 rounded-xl surface space-y-2">
+                            <div class="font-semibold text-white">View as Member</div>
+                            <select id="adm-viewas" class="w-full px-2 py-1.5 rounded-lg elevated font-mono text-white">
+                                <option value="">Admin (Default)</option>
+                                <option value="a07">a07</option>
+                                <option value="a45">a45</option>
+                                <option value="a18">a18</option>
+                            </select>
+                            <button onclick="applyViewAs()" class="w-full py-1.5 rounded-lg bg-purple-500 text-white font-bold">Apply</button>
+                        </div>
+                        <div class="p-3 rounded-xl surface space-y-2">
+                            <div class="font-semibold text-white">Board Controls</div>
+                            <button id="adm-freeze-btn" onclick="toggleFreeze()" class="w-full py-1.5 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold">Freeze Board</button>
+                            <button onclick="forceLogoutAll()" class="w-full py-1.5 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold">Force Logout All</button>
+                        </div>
+                    </div>
+
+                    <form id="adm-bonus-form" class="p-3 rounded-xl surface space-y-2">
+                        <div class="font-semibold text-white">Add Custom Bonus Ticket</div>
+                        <div class="flex gap-1.5">
+                            <input id="adm-bonus-in" type="text" maxlength="40" required placeholder="e.g. Discord Raffle" class="flex-1 px-2.5 py-1.5 rounded-lg elevated text-white">
+                            <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-400 text-slate-950 font-bold">+ Add</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- TAB 3: Crew Manager -->
+                <div id="mtab-admin-crew" class="mtab-pane hidden space-y-2">
+                    <div id="adm-crew-list" class="space-y-2"></div>
+                </div>
+
+                <!-- TAB 4: Data & Reset -->
+                <div id="mtab-admin-data" class="mtab-pane hidden space-y-3">
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="exportJson()" class="py-2 rounded-xl surface text-sky-300 font-semibold">Export JSON</button>
+                        <button onclick="exportCsv()" class="py-2 rounded-xl surface text-emerald-300 font-semibold">Export CSV</button>
+                        <label class="py-2 rounded-xl surface text-amber-300 font-semibold text-center cursor-pointer">
+                            Import JSON
+                            <input id="import-json-in" type="file" accept=".json" class="hidden">
+                        </label>
+                    </div>
+                    <div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 space-y-2">
+                        <div class="font-semibold text-rose-300">Reset to Initial Snapshot</div>
+                        <div class="flex gap-1.5">
+                            <input id="reset-confirm" type="text" placeholder="Type DARKIMPULSE" class="flex-1 px-2.5 py-1.5 rounded-lg elevated font-mono text-white">
+                            <button onclick="executeReset()" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold">Reset</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: SHORTCUTS ==================== -->
+    <div id="shortcuts-modal" class="fixed inset-0 z-[70] hidden items-center justify-center p-4 bg-black/70 backdrop-blur-xs no-print">
+        <div class="elevated rounded-2xl max-w-xs w-full p-4 space-y-3 text-xs shadow-2xl">
+            <div class="flex justify-between items-center border-b border-[var(--border)] pb-2">
+                <span class="font-bold text-white">Shortcuts</span>
+                <button onclick="closeModal('shortcuts-modal')" class="text-slate-400 hover:text-white">✕</button>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 font-mono text-[11px]">
+                <div class="p-2 rounded-lg surface"><strong class="text-sky-400">/</strong> Search</div>
+                <div class="p-2 rounded-lg surface"><strong class="text-sky-400">Esc</strong> Close</div>
+                <div class="p-2 rounded-lg surface"><strong class="text-sky-400">Ctrl+Z</strong> Undo</div>
+                <div class="p-2 rounded-lg surface"><strong class="text-sky-400">Ctrl+Y</strong> Redo</div>
+                <div class="p-2 rounded-lg surface"><strong class="text-sky-400">Shift+Click</strong> Range</div>
+                <div class="p-2 rounded-lg surface"><strong class="text-sky-400">Right-Click</strong> Menu</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== APPLICATION SCRIPT ==================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+        import { getDatabase, ref, set, update, remove, onValue, push, query, limitToLast, onDisconnect } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBovzWDxidSFRjaTOQJr_DH5hqdEF63wrA",
+            authDomain: "aoc-tracker.firebaseapp.com",
+            databaseURL: "https://aoc-tracker-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "aoc-tracker",
+            storageBucket: "aoc-tracker.firebasestorage.app",
+            messagingSenderId: "370428889347",
+            appId: "1:370428889347:web:6e097fd0f0089ce1f80136",
+            measurementId: "G-ZNK5EFNT5D"
+        };
+
+        const DB_ROOT = "crews/darkimpulse_aoc2026";
+        const SESSION_KEY = "di_final_session";
+        const MEMBERS = ["a56", "a07", "a45", "a18"];
+        const THEMES = ["navy", "oled", "emerald", "contrast"];
+        const DEFAULTS = {
+            a56: { role: "admin", pass: "admin56", nickname: "Admin" },
+            a07: { role: "member", pass: "elf07", nickname: "a07" },
+            a45: { role: "member", pass: "elf45", nickname: "a45" },
+            a18: { role: "member", pass: "elf18", nickname: "a18" }
+        };
+
+        // Exact 44-ticket catalog
+        const BASE_TICKETS = (() => {
+            const arr = [];
+            for (let d = 1; d <= 24; d++) {
+                const c = `D${String(d).padStart(2, "0")}`;
+                arr.push({ id: c, code: c, title: `Day ${d} Room`, group: "daily", today: d === 20, upcoming: d >= 21 });
+            }
+            for (let i = 1; i <= 10; i++) {
+                const c = `SQ${String(i).padStart(2, "0")}`;
+                arr.push({ id: c, code: c, title: `Side Quest ${i}`, group: "sidequest" });
+            }
+            for (let i = 1; i <= 3; i++) arr.push({ id: `WK0${i}`, code: `WK0${i}`, title: `Walkthrough ${i}`, group: "social" });
+            for (let i = 1; i <= 4; i++) arr.push({ id: `SOC0${i}`, code: `SOC0${i}`, title: `Week ${i} Social`, group: "social" });
+            for (let i = 1; i <= 3; i++) arr.push({ id: `BON0${i}`, code: `BON0${i}`, title: `Bonus ${i}`, group: "social" });
+            return arr;
+        })();
+
+        const initProgress = () => {
+            const mk = a => a.reduce((o, k) => (o[k] = true, o), {});
+            const rng = n => Array.from({ length: n }, (_, i) => `D${String(i + 1).padStart(2, "0")}`);
+            return { a56: mk(rng(9)), a07: mk([...rng(11), "D18"]), a45: mk(rng(11)), a18: mk(rng(9)) };
+        };
+
+        // App State
+        let db = null, isOnline = false;
+        let authStore = null, progress = initProgress(), dibs = {}, notes = {}, customBonus = {};
+        let settings = { frozen: false, broadcast: "", forceLogoutAt: 0 };
+        let presence = {}, activities = [], chat = [];
+        let user = null, selectedLoginUser = "a56", viewAs = "", currentCap = "", failCount = 0, lockUntil = 0;
+        let activeTab = "matrix", activeFilter = "all", searchQ = "", compareWith = "", themeIdx = 0, sfxOn = true;
+        let collapsed = { daily: false, sidequest: false, social: false };
+        let unreadChat = 0, lastBuzz = 0, activeNoteId = null, ctxTarget = null, lastClickT = null;
+        let undoStack = [], redoStack = [];
+        const shaCache = new Map();
+        let audioCtx = null;
+
+        // Helpers
+        const allTickets = () => [...BASE_TICKETS, ...Object.values(customBonus || {}).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))];
+        const effUser = () => (user?.role === "admin" && viewAs) ? { username: viewAs, role: "member" } : user;
+        const isEffAdmin = () => effUser()?.role === "admin";
+        const canEdit = (m) => {
+            const u = effUser();
+            if (!u) return false;
+            if (u.role === "admin") return true;
+            if (settings.frozen || authStore?.[u.username]?.frozen) return false;
+            return u.username === m;
+        };
+        const esc = s => String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m]);
+        const ago = ts => {
+            const s = Math.max(0, Math.floor((Date.now() - (ts || 0)) / 1000));
+            return s < 15 ? "now" : s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m` : s < 86400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86400)}d`;
+        };
+
+        async function sha256(txt) {
+            if (shaCache.has(txt)) return shaCache.get(txt);
+            const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(txt));
+            const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+            shaCache.set(txt, hex);
+            return hex;
+        }
+
+        async function buildDefaultAuth() {
+            const out = {};
+            for (const [u, d] of Object.entries(DEFAULTS)) {
+                out[u] = { role: d.role, hash: await sha256(d.pass), nickname: d.nickname, frozen: false };
+            }
+            return out;
+        }
+
+        // Synthesized Web Audio SFX
+        function playSfx(type) {
+            if (!sfxOn) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+                o.connect(g); g.connect(audioCtx.destination);
+                const t = audioCtx.currentTime;
+                o.frequency.setValueAtTime(type === "done" ? 560 : type === "buzz" ? 720 : 320, t);
+                o.frequency.exponentialRampToValueAtTime(type === "done" ? 880 : type === "buzz" ? 960 : 210, t + 0.08);
+                g.gain.setValueAtTime(0.05, t);
+                g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+                o.start(t); o.stop(t + 0.1);
+            } catch {}
+        }
+
+        // Lightweight Confetti
+        function burstConfetti() {
+            const c = document.getElementById("confetti"), ctx = c.getContext("2d");
+            c.width = innerWidth; c.height = innerHeight;
+            const cols = ["#10B981", "#38BDF8", "#A855F7", "#F59E0B"];
+            const ps = Array.from({ length: 60 }, () => ({ x: Math.random() * c.width, y: -10, vx: (Math.random() - .5) * 6, vy: 3 + Math.random() * 4, s: 4 + Math.random() * 4, col: cols[Math.floor(Math.random() * 4)] }));
+            let f = 0;
+            (function loop() {
+                ctx.clearRect(0, 0, c.width, c.height);
+                ps.forEach(p => { p.x += p.vx; p.y += p.vy; ctx.fillStyle = p.col; ctx.fillRect(p.x, p.y, p.s, p.s); });
+                if (++f < 95) requestAnimationFrame(loop); else ctx.clearRect(0, 0, c.width, c.height);
+            })();
+        }
+
+        // Distorted Canvas CAPTCHA
+        function drawCaptcha() {
+            const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+            currentCap = Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+            const cv = document.getElementById("cap-canvas"), ctx = cv.getContext("2d");
+            ctx.fillStyle = "#030B1B"; ctx.fillRect(0, 0, cv.width, cv.height);
+            for (let i = 0; i < 45; i++) { ctx.fillStyle = "rgba(56,189,248,0.2)"; ctx.fillRect(Math.random() * cv.width, Math.random() * cv.height, 1.5, 1.5); }
+            for (let i = 0; i < 4; i++) {
+                ctx.strokeStyle = i % 2 ? "rgba(168,85,247,0.35)" : "rgba(56,189,248,0.35)";
+                ctx.beginPath(); ctx.moveTo(Math.random() * cv.width, Math.random() * cv.height); ctx.lineTo(Math.random() * cv.width, Math.random() * cv.height); ctx.stroke();
+            }
+            const pal = ["#38BDF8", "#10B981", "#F59E0B", "#C084FC", "#F8FAFC"];
+            ctx.textBaseline = "middle";
+            for (let i = 0; i < 6; i++) {
+                ctx.save();
+                ctx.translate(16 + i * 25, 23 + (Math.random() * 6 - 3));
+                ctx.rotate((Math.random() - 0.5) * 0.4);
+                ctx.font = `700 19px "JetBrains Mono", monospace`;
+                ctx.fillStyle = pal[i % pal.length];
+                ctx.fillText(currentCap[i], -6, 0);
+                ctx.restore();
+            }
+        }
+
+        // Firebase Sync Engine
+        function setSyncState(live) {
+            isOnline = live;
+            const p = document.getElementById("sync-pill"), d = document.getElementById("sync-dot"), l = document.getElementById("sync-label");
+            const lb = document.getElementById("login-sync-badge");
+            if (live) {
+                p.className = "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
+                d.className = "w-1.5 h-1.5 rounded-full bg-emerald-400"; l.textContent = "Live";
+                lb.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>Live</span>`;
+            } else {
+                p.className = "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono bg-rose-500/15 text-rose-300 border border-rose-500/30";
+                d.className = "w-1.5 h-1.5 rounded-full bg-rose-400"; l.textContent = "Local";
+                lb.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span><span>Local</span>`;
+            }
+        }
+
+        function bindPresence() {
+            if (!db || !user) return;
+            const r = ref(db, `${DB_ROOT}/presence/${user.username}`);
+            set(r, true).catch(() => {});
+            onDisconnect(r).remove().catch(() => {});
+        }
+
+        async function initFirebase() {
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getDatabase(app);
+                onValue(ref(db, ".info/connected"), s => { setSyncState(s.val() === true); if (s.val()) bindPresence(); });
+                onValue(ref(db, `${DB_ROOT}/auth`), async s => {
+                    if (!s.val()) { authStore = await buildDefaultAuth(); set(ref(db, `${DB_ROOT}/auth`), authStore).catch(() => {}); }
+                    else authStore = s.val();
+                });
+                onValue(ref(db, `${DB_ROOT}/progress`), s => {
+                    if (!s.val()) { progress = initProgress(); set(ref(db, `${DB_ROOT}/progress`), progress).catch(() => {}); }
+                    else MEMBERS.forEach(m => progress[m] = s.val()[m] || {});
+                    if (user) renderAll();
+                });
+                onValue(ref(db, `${DB_ROOT}/dibs`), s => { dibs = s.val() || {}; if (user) renderAll(); });
+                onValue(ref(db, `${DB_ROOT}/notes`), s => { notes = s.val() || {}; if (user) { renderAll(); if (activeNoteId) renderNotesPreview(activeNoteId); } });
+                onValue(ref(db, `${DB_ROOT}/customBonus`), s => { customBonus = s.val() || {}; if (user) renderAll(); });
+                onValue(ref(db, `${DB_ROOT}/settings`), s => {
+                    settings = { frozen: false, broadcast: "", forceLogoutAt: 0, ...(s.val() || {}) };
+                    if (user && settings.forceLogoutAt && user.loginAt < settings.forceLogoutAt && user.role !== "admin") { logout(); toast("Session ended by Admin", "err"); return; }
+                    if (user) renderBanners();
+                });
+                onValue(ref(db, `${DB_ROOT}/presence`), s => { presence = s.val() || {}; if (user) renderPresence(); });
+                onValue(query(ref(db, `${DB_ROOT}/activity`), limitToLast(50)), s => {
+                    activities = s.val() ? Object.values(s.val()).sort((a, b) => (b.ts || 0) - (a.ts || 0)) : [];
+                    if (user) renderActivity();
+                });
+                onValue(query(ref(db, `${DB_ROOT}/chat`), limitToLast(40)), s => {
+                    const next = s.val() ? Object.values(s.val()).sort((a, b) => (a.ts || 0) - (b.ts || 0)) : [];
+                    if (user && next.length > chat.length && document.getElementById("drawer-chat").classList.contains("hidden")) {
+                        unreadChat += next.length - chat.length;
+                        updateChatBadge();
+                    }
+                    chat = next;
+                    if (user) renderChat();
+                });
+            } catch {
+                authStore = await buildDefaultAuth();
+                setSyncState(false);
+            }
+        }
+
+        // Core Mutation with O(1) DOM Patching & Rollback
+        function setCellState(m, tid, mode, recUndo = true) {
+            if (!canEdit(m)) return toast("Read-only row", "err");
+            const prevDone = !!progress[m]?.[tid], prevDibs = !!dibs[m]?.[tid];
+            const nextDone = mode === "done", nextDibs = mode === "dibs";
+
+            if (!progress[m]) progress[m] = {};
+            if (!dibs[m]) dibs[m] = {};
+            if (nextDone) progress[m][tid] = true; else delete progress[m][tid];
+            if (nextDibs) dibs[m][tid] = true; else delete dibs[m][tid];
+
+            if (recUndo) {
+                undoStack.push({ m, tid, prev: prevDone ? "done" : prevDibs ? "dibs" : "clear", next: mode });
+                if (undoStack.length > 15) undoStack.shift();
+                redoStack = [];
+                syncUndoBtns();
+            }
+
+            playSfx(nextDone ? "done" : "clear");
+            patchCell(m, tid);
+            renderKPIs();
+
+            // Check 100% section confetti
+            const st = memberStats(m);
+            if (nextDone && (st.daily === 24 || st.sq === 10 || st.total === allTickets().length)) burstConfetti();
+
+            const ups = {
+                [`${DB_ROOT}/progress/${m}/${tid}`]: nextDone ? true : null,
+                [`${DB_ROOT}/dibs/${m}/${tid}`]: nextDibs ? true : null
+            };
+            const act = { actor: user.username, target: m, ticketId: tid, action: nextDone ? "completed" : nextDibs ? "claimed dibs" : "cleared", ts: Date.now() };
+
+            if (db && isOnline) {
+                update(ref(db), ups).catch(() => {
+                    if (prevDone) progress[m][tid] = true; else delete progress[m][tid];
+                    if (prevDibs) dibs[m][tid] = true; else delete dibs[m][tid];
+                    renderAll();
+                    toast("Write failed — rolled back", "err");
+                });
+                push(ref(db, `${DB_ROOT}/activity`), act).catch(() => {});
+            } else {
+                activities.unshift(act);
+                renderActivity();
+            }
+        }
+
+        function patchCell(m, tid) {
+            const btn = document.querySelector(`button[data-m="${m}"][data-t="${tid}"]`);
+            if (!btn) return;
+            const done = !!progress[m]?.[tid], isDibs = !!dibs[m]?.[tid];
+            btn.classList.remove("done", "dibs", "empty");
+            if (done) {
+                btn.classList.add("done");
+                btn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`;
+            } else if (isDibs) {
+                btn.classList.add("dibs");
+                btn.innerHTML = `<span class="text-[11px]">⚑</span>`;
+            } else {
+                btn.classList.add("empty");
+                btn.innerHTML = "";
+            }
+            const totEl = document.getElementById(`tot-${m}`);
+            if (totEl) totEl.textContent = memberStats(m).total;
+            const colEl = document.getElementById(`coltot-${tid}`);
+            if (colEl) colEl.textContent = `${MEMBERS.filter(x => progress[x]?.[tid]).length}/4`;
+        }
+
+        function memberStats(m) {
+            const ts = allTickets(), mp = progress[m] || {};
+            let total = 0, daily = 0, sq = 0, soc = 0;
+            for (const t of ts) {
+                if (mp[t.id]) {
+                    total++;
+                    if (t.group === "daily") daily++;
+                    else if (t.group === "sidequest") sq++;
+                    else soc++;
+                }
+            }
+            return { total, daily, sq, soc };
+        }
+
+        // Rendering
+        function renderAll() {
+            if (!user) return;
+            renderBanners();
+            renderPresence();
+            renderKPIs();
+            renderFilterBar();
+            if (activeTab === "matrix") renderMatrix();
+            else if (activeTab === "focus") renderFocus();
+            else renderStats();
+            renderActivity();
+            if (user.role === "admin") renderCrewAdmin();
+        }
+
+        function renderBanners() {
+            const bb = document.getElementById("banner-broadcast");
+            if (settings.broadcast) { document.getElementById("banner-broadcast-txt").textContent = settings.broadcast; bb.classList.remove("hidden"); }
+            else bb.classList.add("hidden");
+            document.getElementById("banner-frozen").classList.toggle("hidden", !settings.frozen);
+            const vb = document.getElementById("banner-viewas");
+            if (viewAs) { document.getElementById("banner-viewas-name").textContent = viewAs; vb.classList.remove("hidden"); }
+            else vb.classList.add("hidden");
+        }
+
+        function renderPresence() {
+            document.getElementById("presence-dots").innerHTML = MEMBERS.map(m => `
+                <span title="${m}: ${presence[m] ? "Online" : "Offline"}" class="w-6 h-6 rounded-full elevated flex items-center justify-center font-mono text-[9px] font-bold relative ${presence[m] ? "text-emerald-300 border-emerald-500/40" : "text-slate-500"}">
+                    ${m.slice(-2)}
+                    <span class="absolute bottom-0 right-0 w-1.5 h-1.5 rounded-full ${presence[m] ? "bg-emerald-400" : "bg-slate-600"}"></span>
+                </span>`).join("");
+        }
+
+        function renderKPIs() {
+            const ts = allTickets();
+            const stats = MEMBERS.map(m => ({ m, ...memberStats(m) }));
+            const teamTot = stats.reduce((s, x) => s + x.total, 0);
+            const teamDaily = stats.reduce((s, x) => s + x.daily, 0);
+            const maxTot = ts.length * 4;
+            const elvesDone = stats.filter(x => x.daily === 24).length;
+            const leader = [...stats].sort((a, b) => b.total - a.total || b.daily - a.daily)[0];
+
+            document.getElementById("kpi-total").textContent = teamTot;
+            document.getElementById("kpi-max").textContent = `/${maxTot}`;
+            document.getElementById("kpi-ring").style.strokeDashoffset = (100.5 * (1 - (maxTot ? teamTot / maxTot : 0))).toFixed(1);
+            document.getElementById("kpi-nha").textContent = teamDaily;
+            document.getElementById("kpi-nha-badge").textContent = elvesDone === 4 ? "UNLOCKED" : `${elvesDone}/4 elves`;
+            document.getElementById("kpi-leader").textContent = leader.m;
+            document.getElementById("kpi-leader-score").textContent = `${leader.total}/${ts.length}`;
+            document.title = `(${teamTot}/${maxTot}) DarkImpulse`;
+        }
+
+        function renderFilterBar() {
+            const filters = [
+                ["all", "All"], ["missing", "My Missing"], ["incomplete", "Incomplete"], ["dibs", "Dibs"]
+            ];
+            document.getElementById("filter-bar").innerHTML = filters.map(([id, lbl]) => `
+                <button data-f="${id}" class="px-2 py-1 rounded-lg font-mono text-[11px] transition ${activeFilter === id ? "bg-sky-500/20 text-sky-300 border border-sky-400/40" : "elevated text-slate-400 hover:text-white"}">${lbl}</button>
+            `).join("");
+        }
+
+        function filteredTickets() {
+            const me = effUser().username, q = searchQ.trim().toLowerCase();
+            return allTickets().filter(t => {
+                if (q && !t.code.toLowerCase().includes(q) && !t.title.toLowerCase().includes(q)) return false;
+                if (activeFilter === "missing") return !progress[me]?.[t.id];
+                if (activeFilter === "incomplete") return !MEMBERS.every(m => progress[m]?.[t.id]);
+                if (activeFilter === "dibs") return MEMBERS.some(m => dibs[m]?.[t.id]);
+                return true;
+            });
+        }
+
+        // MATRIX VIEW WITH PROMINENT SECTION DIVIDERS
+        function renderMatrix() {
+            const list = filteredTickets();
+            const root = document.getElementById("matrix-root");
+            if (!list.length) { root.innerHTML = `<div class="py-12 text-center font-mono text-xs text-slate-500">No matching tickets</div>`; return; }
+
+            const gDaily = list.filter(t => t.group === "daily");
+            const gSq = list.filter(t => t.group === "sidequest");
+            const gSoc = list.filter(t => t.group === "social");
+            const dVis = collapsed.daily ? [] : gDaily;
+            const sqVis = collapsed.sidequest ? [] : gSq;
+            const socVis = collapsed.social ? [] : gSoc;
+
+            const showDiv1 = gDaily.length && gSq.length;
+            const showDiv2 = (gSq.length || gDaily.length) && gSoc.length;
+            const me = effUser().username, isAdm = isEffAdmin();
+
+            let h = `<table class="w-full border-collapse text-left"><thead>`;
+            // Super-Header Row
+            h += `<tr class="border-b border-[var(--border)] font-mono text-[10px] tracking-wider uppercase">`;
+            h += `<th class="sticky left-0 top-0 z-30 bg-[var(--bg-surface)] px-3 py-2 min-w-[110px] text-slate-400">Crew</th>`;
+            if (gDaily.length) h += `<th colspan="${Math.max(1, dVis.length)}" id="grp-daily" class="sticky top-0 z-20 bg-sky-500/10 border-b-2 border-sky-400/70 text-sky-300 py-1.5 text-center"><button data-colg="daily" class="font-bold hover:underline">DAILY 24 ${collapsed.daily ? "▸" : "▾"}</button></th>`;
+            if (showDiv1) h += `<th class="sticky top-0 z-20 div-col bg-[var(--bg-surface)]"><div class="div-line-1"></div></th>`;
+            if (gSq.length) h += `<th colspan="${Math.max(1, sqVis.length)}" id="grp-sidequest" class="sticky top-0 z-20 bg-purple-500/10 border-b-2 border-purple-400/70 text-purple-300 py-1.5 text-center"><button data-colg="sidequest" class="font-bold hover:underline">SIDE QUESTS 10 ${collapsed.sidequest ? "▸" : "▾"}</button></th>`;
+            if (showDiv2) h += `<th class="sticky top-0 z-20 div-col bg-[var(--bg-surface)]" title="Side Quests | Social & Bonus"><div class="div-line-2"></div><span class="relative z-10 inline-flex items-center justify-center w-4 h-4 rounded-full bg-amber-400 text-slate-950 text-[9px] font-bold shadow">★</span></th>`;
+            if (gSoc.length) h += `<th colspan="${Math.max(1, socVis.length)}" id="grp-social" class="sticky top-0 z-20 bg-amber-500/10 border-b-2 border-amber-400/70 text-amber-300 py-1.5 text-center"><button data-colg="social" class="font-bold hover:underline">SOCIAL &amp; BONUS ${gSoc.length} ${collapsed.social ? "▸" : "▾"}</button></th>`;
+            h += `<th class="sticky right-0 top-0 z-30 bg-[var(--bg-surface)] px-3 py-2 text-right text-slate-400">Tot</th></tr>`;
+
+            // Ticket Code Row
+            const colHead = arr => arr.map(t => {
+                const hasNote = !!(notes[t.id] && notes[t.id].trim());
+                return `<th data-c="${t.id}" class="sticky top-[29px] z-20 bg-[var(--bg-surface)] py-1.5 px-0.5 text-center">
+                    <button data-head="${t.id}" title="${t.title}${isAdm ? " (Click: bulk toggle)" : " (Click: notes)"}" class="relative font-mono text-[10px] font-semibold px-1 py-0.5 rounded hover:text-white ${t.today ? "text-emerald-400" : t.upcoming ? "text-slate-500" : "text-slate-300"}">
+                        ${t.code}${hasNote ? `<span class="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-amber-400"></span>` : ""}
+                    </button>
+                </th>`;
+            }).join("");
+
+            h += `<tr class="border-b border-[var(--border)]">`;
+            h += `<th class="sticky left-0 top-[29px] z-30 bg-[var(--bg-surface)] px-3 py-1 text-[10px] font-mono text-slate-500">Member</th>`;
+            if (gDaily.length) h += collapsed.daily ? `<th class="sticky top-[29px] z-20 bg-[var(--bg-surface)] text-center text-slate-500">…</th>` : colHead(dVis);
+            if (showDiv1) h += `<th class="sticky top-[29px] z-20 div-col bg-[var(--bg-surface)]"><div class="div-line-1"></div></th>`;
+            if (gSq.length) h += collapsed.sidequest ? `<th class="sticky top-[29px] z-20 bg-[var(--bg-surface)] text-center text-slate-500">…</th>` : colHead(sqVis);
+            if (showDiv2) h += `<th class="sticky top-[29px] z-20 div-col bg-[var(--bg-surface)]"><div class="div-line-2"></div></th>`;
+            if (gSoc.length) h += collapsed.social ? `<th class="sticky top-[29px] z-20 bg-[var(--bg-surface)] text-center text-slate-500">…</th>` : colHead(socVis);
+            h += `<th class="sticky right-0 top-[29px] z-30 bg-[var(--bg-surface)] px-3 py-1 text-right text-[10px] font-mono text-slate-500">/${allTickets().length}</th></tr></thead><tbody class="divide-y divide-[var(--border)]">`;
+
+            // Member Rows
+            const renderCells = (m, ed, arr) => arr.map(t => {
+                const done = !!progress[m]?.[t.id], isDibs = !!dibs[m]?.[t.id];
+                const isDiff = compareWith && m === me && done !== !!progress[compareWith]?.[t.id];
+                const cls = done ? "done" : isDibs ? "dibs" : `empty ${t.upcoming ? "upcoming" : ""}`;
+                return `<td data-c="${t.id}" style="padding:var(--cell-pad) 2px" class="text-center">
+                    <button data-m="${m}" data-t="${t.id}" class="ticket-cell rounded-lg border flex items-center justify-center mx-auto ${cls} ${ed ? "cursor-pointer" : "locked"} ${isDiff ? "diff-ring" : ""}">
+                        ${done ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : isDibs ? '<span class="text-[11px]">⚑</span>' : ""}
+                    </button>
+                </td>`;
+            }).join("");
+
+            for (const m of MEMBERS) {
+                const isMe = m === me, ed = canEdit(m), st = memberStats(m);
+                h += `<tr class="m-row ${isMe ? "me-row" : ""}">`;
+                h += `<td class="sticky left-0 z-10 bg-[var(--bg-surface)] px-3 py-2 font-mono text-xs font-bold text-white whitespace-nowrap">${m} ${isMe ? '<span class="text-[9px] text-sky-400">•</span>' : ""}</td>`;
+                if (gDaily.length) h += collapsed.daily ? `<td class="text-center font-mono text-[11px] text-sky-300">${st.daily}/24</td>` : renderCells(m, ed, dVis);
+                if (showDiv1) h += `<td class="div-col"><div class="div-line-1"></div></td>`;
+                if (gSq.length) h += collapsed.sidequest ? `<td class="text-center font-mono text-[11px] text-purple-300">${st.sq}/10</td>` : renderCells(m, ed, sqVis);
+                if (showDiv2) h += `<td class="div-col"><div class="div-line-2"></div></td>`;
+                if (gSoc.length) h += collapsed.social ? `<td class="text-center font-mono text-[11px] text-amber-300">${st.soc}</td>` : renderCells(m, ed, socVis);
+                h += `<td id="tot-${m}" class="sticky right-0 z-10 bg-[var(--bg-surface)] px-3 py-2 text-right font-mono text-xs font-bold text-white">${st.total}</td></tr>`;
+            }
+
+            // Team Footer Row
+            const foot = arr => arr.map(t => `<td id="coltot-${t.id}" class="py-1.5 text-center font-mono text-[10px] text-slate-400">${MEMBERS.filter(m => progress[m]?.[t.id]).length}/4</td>`).join("");
+            h += `</tbody><tfoot><tr class="border-t border-[var(--border-strong)] bg-[var(--bg-elevated)]">`;
+            h += `<td class="sticky left-0 z-10 bg-[var(--bg-elevated)] px-3 py-1.5 font-mono text-[10px] font-bold text-slate-400">TEAM</td>`;
+            if (gDaily.length) h += collapsed.daily ? `<td class="text-center text-[10px] text-slate-500">—</td>` : foot(dVis);
+            if (showDiv1) h += `<td class="div-col"><div class="div-line-1"></div></td>`;
+            if (gSq.length) h += collapsed.sidequest ? `<td class="text-center text-[10px] text-slate-500">—</td>` : foot(sqVis);
+            if (showDiv2) h += `<td class="div-col"><div class="div-line-2"></div></td>`;
+            if (gSoc.length) h += collapsed.social ? `<td class="text-center text-[10px] text-slate-500">—</td>` : foot(socVis);
+            const grand = MEMBERS.reduce((s, m) => s + memberStats(m).total, 0);
+            h += `<td class="sticky right-0 z-10 bg-[var(--bg-elevated)] px-3 py-1.5 text-right font-mono text-[11px] font-bold text-emerald-400">${grand}</td></tr></tfoot></table>`;
+
+            root.innerHTML = h;
+        }
+
+        // FOCUS VIEW (Personal Actionable Checklist with Horizontal Section Dividers)
+        function renderFocus() {
+            const me = effUser().username, ed = canEdit(me), ts = allTickets();
+            const groups = [
+                { id: "daily", label: "DAILY ROOMS (24)", accent: "text-sky-300 border-sky-400/50", bar: "bg-sky-400" },
+                { id: "sidequest", label: "SIDE QUESTS (10)", accent: "text-purple-300 border-purple-400/50", bar: "bg-purple-400" },
+                { id: "social", label: "SOCIAL & BONUS (10)", accent: "text-amber-300 border-amber-400/50", bar: "bg-amber-400" }
+            ];
+            document.getElementById("view-focus").innerHTML = groups.map(g => {
+                const items = ts.filter(t => t.group === g.id);
+                const done = items.filter(t => progress[me]?.[t.id]).length;
+                const pct = Math.round((done / items.length) * 100);
+                return `<div class="space-y-2.5">
+                    <div class="flex items-center justify-between pb-1.5 border-b ${g.accent}">
+                        <span class="font-mono text-xs font-bold tracking-wider">${g.label}</span>
+                        <div class="flex items-center gap-2 font-mono text-[11px] text-slate-300">
+                            <span>${done}/${items.length}</span>
+                            <div class="w-24 h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full ${g.bar}" style="width:${pct}%"></div></div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2">
+                        ${items.map(t => {
+                            const isDone = !!progress[me]?.[t.id], isDibs = !!dibs[me]?.[t.id];
+                            return `<button data-fm="${me}" data-ft="${t.id}" class="p-2.5 rounded-xl border text-left transition flex items-center justify-between ${isDone ? "bg-emerald-500/15 border-emerald-500/60 text-emerald-300" : isDibs ? "bg-amber-500/15 border-amber-500/60 text-amber-300" : "surface text-slate-300 hover:border-slate-500"} ${ed ? "" : "opacity-60 cursor-not-allowed"}">
+                                <span class="font-mono text-xs font-bold">${t.code}</span>
+                                <span class="text-xs">${isDone ? "✓" : isDibs ? "⚑" : "+"}</span>
+                            </button>`;
+                        }).join("")}
+                    </div>
+                </div>`;
+            }).join("");
+        }
+
+        // STATS VIEW (Leaderboard, Category Breakdown, Prize Share %, Pace)
+        function renderStats() {
+            const ts = allTickets(), me = effUser().username;
+            const stats = MEMBERS.map(m => ({ m, ...memberStats(m) })).sort((a, b) => b.total - a.total || b.daily - a.daily);
+            const teamTot = stats.reduce((s, x) => s + x.total, 0) || 1;
+            const medals = ["🥇", "🥈", "🥉", "4"];
+            const daysLeft = Math.max(1, Math.ceil((new Date("2026-12-31T23:59:59").getTime() - Date.now()) / 86400000));
+            const mySt = stats.find(x => x.m === me) || stats[0];
+
+            const teamD = stats.reduce((s, x) => s + x.daily, 0);
+            const teamSQ = stats.reduce((s, x) => s + x.sq, 0);
+            const teamSoc = stats.reduce((s, x) => s + x.soc, 0);
+            const maxSoc = (ts.length - 34) * 4;
+
+            document.getElementById("view-stats").innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div class="surface rounded-2xl p-4 space-y-3">
+                        <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Crew Leaderboard &amp; Prize Share</div>
+                        <div class="space-y-2.5">
+                            ${stats.map((x, i) => {
+                                const share = Math.round((x.total / teamTot) * 100);
+                                return `<div class="p-3 rounded-xl elevated flex items-center justify-between">
+                                    <div class="flex items-center gap-3">
+                                        <span class="font-mono text-sm w-5 text-center">${medals[i]}</span>
+                                        <div>
+                                            <div class="font-mono text-sm font-bold text-white">${x.m}</div>
+                                            <div class="font-mono text-[10px] text-slate-400">D:${x.daily}/24 • SQ:${x.sq}/10 • S:${x.soc}</div>
+                                        </div>
+                                    </div>
+                                    <div class="text-right font-mono">
+                                        <div class="text-sm font-bold text-emerald-400">${x.total}/${ts.length}</div>
+                                        <div class="text-[10px] text-slate-400">${share}% share</div>
+                                    </div>
+                                </div>`;
+                            }).join("")}
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div class="surface rounded-2xl p-4 space-y-3">
+                            <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Category Breakdown</div>
+                            ${[
+                                ["Daily Rooms (24)", teamD, 96, "bg-sky-400"],
+                                ["Side Quests (10)", teamSQ, 40, "bg-purple-400"],
+                                ["Social & Bonus", teamSoc, maxSoc, "bg-amber-400"]
+                            ].map(([lbl, cur, max, bar]) => `
+                                <div class="space-y-1 font-mono text-xs">
+                                    <div class="flex justify-between"><span class="text-slate-300">${lbl}</span><span class="text-white">${cur}/${max}</span></div>
+                                    <div class="h-2 rounded-full bg-slate-800 overflow-hidden"><div class="h-full ${bar}" style="width:${max ? (cur / max) * 100 : 0}%"></div></div>
+                                </div>`).join("")}
+                        </div>
+
+                        <div class="surface rounded-2xl p-4 flex items-center justify-between">
+                            <div>
+                                <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Personal Pace (${me})</div>
+                                <div class="mt-1 font-mono text-lg font-bold text-sky-300">${((24 - mySt.daily) / daysLeft).toFixed(1)} rooms / day</div>
+                            </div>
+                            <div class="text-right font-mono text-xs text-slate-400">
+                                <div>${24 - mySt.daily} daily left</div>
+                                <div>${daysLeft} days left</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+        }
+
+        function renderActivity() {
+            document.getElementById("activity-list").innerHTML = activities.length
+                ? activities.map(a => `<div class="p-2 rounded-lg surface flex justify-between gap-2">
+                    <span class="text-slate-300"><strong class="font-mono text-white">${esc(a.actor)}</strong> ${esc(a.action)} <strong class="font-mono text-sky-300">${esc(a.ticketId)}</strong></span>
+                    <span class="font-mono text-[10px] text-slate-500 shrink-0">${ago(a.ts)}</span>
+                </div>`).join("")
+                : `<div class="text-center text-slate-500 py-8 font-mono">No activity yet</div>`;
+        }
+
+        function renderChat() {
+            const box = document.getElementById("chat-list");
+            box.innerHTML = chat.length
+                ? chat.map(c => `<div class="p-2.5 rounded-xl surface"><div class="flex justify-between font-mono text-[10px] mb-0.5"><strong class="text-sky-300">${esc(c.sender)}</strong><span class="text-slate-500">${ago(c.ts)}</span></div><div class="text-slate-200">${esc(c.text)}</div></div>`).join("")
+                : `<div class="text-center text-slate-500 py-8 font-mono">Channel quiet</div>`;
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function updateChatBadge() {
+            const b = document.getElementById("chat-badge");
+            b.textContent = unreadChat;
+            b.classList.toggle("hidden", unreadChat === 0);
+        }
+
+        function renderNotesPreview(tid) {
+            const raw = notes[tid] || "No notes yet.";
+            document.getElementById("notes-preview").innerHTML = esc(raw).replace(/\|\|(.+?)\|\|/g, `<span class="spoiler" onclick="this.classList.toggle('open')">$1</span>`);
+        }
+
+        function openNotes(tid) {
+            activeNoteId = tid;
+            const t = allTickets().find(x => x.id === tid);
+            document.getElementById("notes-code").textContent = t ? t.code : tid;
+            document.getElementById("notes-title").textContent = t ? t.title : tid;
+            document.getElementById("notes-input").value = notes[tid] || "";
+            renderNotesPreview(tid);
+            openDrawer("drawer-notes");
+        }
+
+        // Single Delegated Matrix Listener
+        const mRoot = document.getElementById("matrix-root");
+        mRoot.addEventListener("click", (e) => {
+            const colg = e.target.closest("button[data-colg]");
+            if (colg) { collapsed[colg.dataset.colg] = !collapsed[colg.dataset.colg]; renderMatrix(); return; }
+
+            const head = e.target.closest("button[data-head]");
+            if (head) {
+                const tid = head.dataset.head;
+                if (isEffAdmin()) {
+                    const allDone = MEMBERS.every(m => progress[m]?.[tid]);
+                    MEMBERS.forEach(m => setCellState(m, tid, allDone ? "clear" : "done", false));
+                    toast(`Bulk ${allDone ? "cleared" : "completed"} ${tid}`);
+                } else {
+                    openNotes(tid);
+                }
+                return;
+            }
+
+            const cell = e.target.closest("button[data-m][data-t]");
+            if (!cell) return;
+            const m = cell.dataset.m, t = cell.dataset.t;
+            if (e.shiftKey && lastClickT && canEdit(m)) {
+                const ts = allTickets();
+                const i1 = ts.findIndex(x => x.id === lastClickT), i2 = ts.findIndex(x => x.id === t);
+                if (i1 !== -1 && i2 !== -1) {
+                    const [a, b] = i1 < i2 ? [i1, i2] : [i2, i1];
+                    for (let k = a; k <= b; k++) setCellState(m, ts[k].id, "done", false);
+                    lastClickT = t;
+                    return;
+                }
+            }
+            lastClickT = t;
+            const isDone = !!progress[m]?.[t];
+            setCellState(m, t, isDone ? "clear" : "done", true);
+        });
+
+        mRoot.addEventListener("contextmenu", (e) => {
+            const cell = e.target.closest("button[data-m][data-t]");
+            if (!cell) return;
+            e.preventDefault();
+            ctxTarget = { m: cell.dataset.m, t: cell.dataset.t };
+            const cm = document.getElementById("ctx-menu");
+            document.getElementById("ctx-title").textContent = `${ctxTarget.m} • ${ctxTarget.t}`;
+            cm.style.left = `${Math.min(e.clientX, innerWidth - 185)}px`;
+            cm.style.top = `${Math.min(e.clientY, innerHeight - 170)}px`;
+            cm.classList.remove("hidden");
+        });
+
+        mRoot.addEventListener("mouseover", (e) => {
+            const td = e.target.closest("[data-c]");
+            if (!td) return;
+            mRoot.querySelectorAll(".col-hl").forEach(el => el.classList.remove("col-hl"));
+            mRoot.querySelectorAll(`[data-c="${td.dataset.c}"]`).forEach(el => el.classList.add("col-hl"));
+        });
+        mRoot.addEventListener("mouseleave", () => mRoot.querySelectorAll(".col-hl").forEach(el => el.classList.remove("col-hl")));
+
+        document.getElementById("ctx-menu").addEventListener("click", (e) => {
+            const b = e.target.closest("button[data-ctx]");
+            if (!b || !ctxTarget) return;
+            const act = b.dataset.ctx;
+            if (act === "done" || act === "dibs" || act === "clear") setCellState(ctxTarget.m, ctxTarget.t, act, true);
+            else if (act === "notes") openNotes(ctxTarget.t);
+            else if (act === "copy") { copyStr(ctxTarget.t); toast(`Copied ${ctxTarget.t}`); }
+            document.getElementById("ctx-menu").classList.add("hidden");
+        });
+        document.addEventListener("click", () => document.getElementById("ctx-menu").classList.add("hidden"));
+
+        // Focus View Clicks
+        document.getElementById("view-focus").addEventListener("click", (e) => {
+            const b = e.target.closest("button[data-fm][data-ft]");
+            if (!b) return;
+            const m = b.dataset.fm, t = b.dataset.ft;
+            setCellState(m, t, progress[m]?.[t] ? "clear" : "done", true);
+            renderFocus();
+        });
+
+        // Undo / Redo
+        function syncUndoBtns() {
+            document.getElementById("btn-undo").disabled = !undoStack.length;
+            document.getElementById("btn-redo").disabled = !redoStack.length;
+        }
+        function doUndo() {
+            const x = undoStack.pop(); if (!x) return;
+            redoStack.push(x); setCellState(x.m, x.tid, x.prev, false); syncUndoBtns();
+        }
+        function doRedo() {
+            const x = redoStack.pop(); if (!x) return;
+            undoStack.push(x); setCellState(x.m, x.tid, x.next, false); syncUndoBtns();
+        }
+
+        // Login Gate Logic
+        document.getElementById("member-pills").addEventListener("click", (e) => {
+            const b = e.target.closest("button[data-u]");
+            if (!b) return;
+            selectedLoginUser = b.dataset.u;
+            document.querySelectorAll(".m-pill").forEach(x => x.className = "m-pill py-2 rounded-xl font-mono text-xs font-semibold surface text-slate-400 hover:text-white transition");
+            b.className = "m-pill py-2 rounded-xl font-mono text-xs font-semibold border border-sky-400 bg-sky-500/20 text-sky-200 transition";
+        });
+
+        document.getElementById("login-form").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            if (Date.now() < lockUntil) return;
+            const pass = document.getElementById("login-pass").value;
+            const cap = document.getElementById("cap-input").value.trim().toUpperCase();
+            const err = document.getElementById("login-err");
+            err.classList.add("hidden");
+
+            if (cap !== currentCap) {
+                err.textContent = "Invalid CAPTCHA"; err.classList.remove("hidden");
+                document.getElementById("cap-input").value = ""; drawCaptcha(); return;
+            }
+            if (!authStore) authStore = await buildDefaultAuth();
+            const h = await sha256(pass);
+            if (!authStore[selectedLoginUser] || authStore[selectedLoginUser].hash !== h) {
+                failCount++;
+                if (failCount >= 5) {
+                    lockUntil = Date.now() + 30000; failCount = 0;
+                    const box = document.getElementById("lockout-box"), btn = document.getElementById("login-btn");
+                    box.classList.remove("hidden"); btn.disabled = true;
+                    const iv = setInterval(() => {
+                        const s = Math.ceil((lockUntil - Date.now()) / 1000);
+                        if (s <= 0) { clearInterval(iv); box.classList.add("hidden"); btn.disabled = false; }
+                        else box.textContent = `Locked for ${s}s`;
+                    }, 300);
+                } else {
+                    err.textContent = `Wrong passcode (${5 - failCount} left)`; err.classList.remove("hidden");
+                }
+                document.getElementById("login-pass").value = ""; document.getElementById("cap-input").value = ""; drawCaptcha(); return;
+            }
+
+            failCount = 0;
+            user = { username: selectedLoginUser, role: authStore[selectedLoginUser].role || (selectedLoginUser === "a56" ? "admin" : "member"), loginAt: Date.now() };
+            const sess = JSON.stringify({ ...user, exp: Date.now() + 86400000 });
+            if (document.getElementById("login-rem").checked) localStorage.setItem(SESSION_KEY, sess);
+            else sessionStorage.setItem(SESSION_KEY, sess);
+            enterApp();
+        });
+
+        function enterApp() {
+            document.getElementById("login-gate").classList.add("hidden");
+            document.getElementById("app-shell").classList.remove("hidden");
+            document.getElementById("nav-user").textContent = user.username;
+            const isAdm = user.role === "admin";
+            document.getElementById("nav-admin-dot").classList.toggle("hidden", !isAdm);
+            document.querySelectorAll(".admin-only").forEach(el => el.classList.toggle("hidden", !isAdm));
+            bindPresence();
+            renderAll();
+        }
+
+        function logout() {
+            if (db && user) remove(ref(db, `${DB_ROOT}/presence/${user.username}`)).catch(() => {});
+            user = null; viewAs = "";
+            localStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(SESSION_KEY);
+            document.getElementById("app-shell").classList.add("hidden");
+            document.getElementById("login-gate").classList.remove("hidden");
+            document.getElementById("login-pass").value = ""; document.getElementById("cap-input").value = "";
+            drawCaptcha();
+        }
+
+        // Admin & Account Actions
+        function renderCrewAdmin() {
+            document.getElementById("adm-crew-list").innerHTML = MEMBERS.map(m => {
+                const info = authStore?.[m] || DEFAULTS[m];
+                return `<div class="p-2 rounded-xl surface flex flex-wrap items-center gap-1.5">
+                    <span class="font-mono font-bold text-sky-300 w-8">${m}</span>
+                    <input id="cn-${m}" value="${esc(info.nickname || m)}" class="w-20 px-2 py-1 rounded-lg elevated text-white">
+                    <input id="cp-${m}" placeholder="New pass" class="flex-1 min-w-[80px] px-2 py-1 rounded-lg elevated font-mono text-white">
+                    <button onclick="saveCrew('${m}')" class="px-2 py-1 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Save</button>
+                    ${m !== "a56" ? `<button onclick="freezeCrew('${m}')" class="px-2 py-1 rounded-lg ${info.frozen ? "bg-emerald-500/20 text-emerald-300" : "bg-rose-500/20 text-rose-300"} font-bold">${info.frozen ? "Unfreeze" : "Freeze"}</button>` : ""}
+                </div>`;
+            }).join("");
+        }
+
+        window.saveCrew = async m => {
+            const nick = document.getElementById(`cn-${m}`).value.trim() || m;
+            const pass = document.getElementById(`cp-${m}`).value.trim();
+            const ups = { [`${DB_ROOT}/auth/${m}/nickname`]: nick };
+            if (pass.length >= 4) ups[`${DB_ROOT}/auth/${m}/hash`] = await sha256(pass);
+            if (db && isOnline) await update(ref(db), ups);
+            document.getElementById(`cp-${m}`).value = "";
+            toast(`Saved ${m}`);
+        };
+        window.freezeCrew = m => {
+            const next = !authStore?.[m]?.frozen;
+            if (db && isOnline) update(ref(db), { [`${DB_ROOT}/auth/${m}/frozen`]: next });
+            toast(`${m} ${next ? "frozen" : "unfrozen"}`);
+        };
+        window.setBroadcast = txt => {
+            settings.broadcast = txt;
+            if (db && isOnline) set(ref(db, `${DB_ROOT}/settings/broadcast`), txt);
+            renderBanners();
+            toast(txt ? "Broadcast set" : "Broadcast cleared");
+        };
+        window.applyViewAs = () => { viewAs = document.getElementById("adm-viewas").value; closeModal("account-modal"); renderAll(); };
+        window.toggleFreeze = () => {
+            settings.frozen = !settings.frozen;
+            if (db && isOnline) set(ref(db, `${DB_ROOT}/settings/frozen`), settings.frozen);
+            renderBanners(); toast(settings.frozen ? "Board frozen" : "Board unfrozen");
+        };
+        window.forceLogoutAll = () => { if (db && isOnline) set(ref(db, `${DB_ROOT}/settings/forceLogoutAt`), Date.now()); toast("Force logout sent"); };
+        window.executeReset = () => {
+            if (document.getElementById("reset-confirm").value.trim() !== "DARKIMPULSE") return toast("Type DARKIMPULSE", "err");
+            progress = initProgress(); dibs = {};
+            if (db && isOnline) { set(ref(db, `${DB_ROOT}/progress`), progress); remove(ref(db, `${DB_ROOT}/dibs`)); }
+            document.getElementById("reset-confirm").value = ""; closeModal("account-modal"); renderAll(); toast("Snapshot restored");
+        };
+
+        // Import / Export / Summary
+        window.exportJson = () => dlFile("darkimpulse-aoc2026.json", JSON.stringify({ progress, dibs, notes, customBonus }, null, 2), "application/json");
+        window.exportCsv = () => {
+            const ts = allTickets();
+            const rows = [["Member", ...ts.map(t => t.code), "Total"].join(","), ...MEMBERS.map(m => [m, ...ts.map(t => progress[m]?.[t.id] ? 1 : 0), memberStats(m).total].join(","))];
+            dlFile("darkimpulse-matrix.csv", rows.join("\n"), "text/csv");
+        };
+        window.copySummary = fmt => {
+            const ts = allTickets();
+            const lines = MEMBERS.map(m => { const s = memberStats(m); return fmt === "discord" ? `• **${m}**: \`${s.total}/${ts.length}\` (D:${s.daily}/24 SQ:${s.sq}/10)` : `• *${m}*: ${s.total}/${ts.length} (D:${s.daily}/24)`; });
+            copyStr(`DarkImpulse AoC 2026\n${lines.join("\n")}`);
+            toast(`Copied ${fmt} summary`);
+        };
+        window.jumpGroup = g => document.getElementById(`grp-${g}`)?.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
+        window.openModal = id => { const el = document.getElementById(id); el.classList.remove("hidden"); el.classList.add("flex"); };
+        window.closeModal = id => { const el = document.getElementById(id); el.classList.add("hidden"); el.classList.remove("flex"); };
+        window.openDrawer = id => { const el = document.getElementById(id); el.classList.remove("hidden"); el.classList.add("flex"); requestAnimationFrame(() => el.classList.add("drawer-open")); };
+        window.closeDrawer = id => { const el = document.getElementById(id); el.classList.remove("drawer-open"); setTimeout(() => { el.classList.add("hidden"); el.classList.remove("flex"); }, 220); };
+
+        function dlFile(name, txt, type) { const u = URL.createObjectURL(new Blob([txt], { type })); const a = document.createElement("a"); a.href = u; a.download = name; a.click(); URL.revokeObjectURL(u); }
+        function copyStr(s) { const t = document.createElement("textarea"); t.value = s; t.style.position = "fixed"; t.style.opacity = "0"; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch {} document.body.removeChild(t); }
+        function toast(msg, type = "ok") {
+            const el = document.createElement("div");
+            el.className = `px-3 py-2 rounded-xl elevated border text-xs font-medium shadow-xl ${type === "err" ? "border-rose-500/50 text-rose-300" : "border-sky-400/40 text-sky-200"}`;
+            el.textContent = msg;
+            document.getElementById("toast-root").appendChild(el);
+            setTimeout(() => el.remove(), 2200);
+        }
+
+        // Event Bindings
+        document.getElementById("cap-canvas").onclick = drawCaptcha;
+        document.getElementById("cap-refresh").onclick = drawCaptcha;
+        document.getElementById("cap-audio").onclick = () => { if ("speechSynthesis" in window) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(currentCap.split("").join(" ")); u.rate = 0.78; speechSynthesis.speak(u); } };
+        document.getElementById("eye-btn").onclick = () => { const i = document.getElementById("login-pass"); i.type = i.type === "password" ? "text" : "password"; };
+        document.getElementById("login-pass").onkeyup = e => document.getElementById("caps-warn").classList.toggle("hidden", !e.getModifierState("CapsLock"));
+        document.getElementById("demo-hint-btn").onclick = () => document.getElementById("demo-hint-box").classList.toggle("hidden");
+
+        document.querySelectorAll(".nav-tab").forEach(b => b.onclick = () => {
+            activeTab = b.dataset.tab;
+            document.querySelectorAll(".nav-tab").forEach(x => x.className = "nav-tab px-3 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition");
+            b.className = "nav-tab px-3 py-1 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 transition";
+            ["matrix", "focus", "stats"].forEach(t => document.getElementById(`view-${t}`).classList.toggle("hidden", t !== activeTab));
+            renderAll();
+        });
+
+        document.getElementById("filter-bar").onclick = e => {
+            const b = e.target.closest("button[data-f]"); if (!b) return;
+            activeFilter = b.dataset.f; renderFilterBar(); renderMatrix();
+        };
+
+        let sTimer = null;
+        document.getElementById("search-input").oninput = e => { clearTimeout(sTimer); sTimer = setTimeout(() => { searchQ = e.target.value; renderMatrix(); }, 120); };
+        document.getElementById("compare-select").onchange = e => { compareWith = e.target.value; renderMatrix(); };
+        document.getElementById("density-btn").onclick = e => {
+            const next = document.documentElement.getAttribute("data-density") === "comfy" ? "compact" : "comfy";
+            document.documentElement.setAttribute("data-density", next);
+            e.target.textContent = next === "comfy" ? "Comfy" : "Compact";
+        };
+        document.getElementById("btn-theme").onclick = () => {
+            themeIdx = (themeIdx + 1) % THEMES.length;
+            document.documentElement.setAttribute("data-theme", THEMES[themeIdx]);
+            toast(`Theme: ${THEMES[themeIdx]}`);
+        };
+        document.getElementById("btn-sfx").onclick = e => { sfxOn = !sfxOn; e.target.textContent = sfxOn ? "🔊" : "🔇"; };
+        document.getElementById("btn-chat").onclick = () => { unreadChat = 0; updateChatBadge(); openDrawer("drawer-chat"); renderChat(); };
+        document.getElementById("btn-activity").onclick = () => openDrawer("drawer-activity");
+        document.getElementById("btn-account").onclick = () => openModal("account-modal");
+        document.getElementById("btn-logout").onclick = logout;
+        document.getElementById("exit-viewas").onclick = () => { viewAs = ""; renderAll(); };
+        document.getElementById("btn-undo").onclick = doUndo;
+        document.getElementById("btn-redo").onclick = doRedo;
+
+        document.getElementById("btn-buzz").onclick = () => {
+            if (Date.now() - lastBuzz < 300000) return toast("5m buzz cooldown", "err");
+            lastBuzz = Date.now(); playSfx("buzz");
+            if (db && isOnline) push(ref(db, `${DB_ROOT}/activity`), { actor: user.username, target: "CREW", ticketId: "BUZZ", action: "buzzed crew", ts: Date.now() });
+            toast("Crew buzzed!");
+        };
+
+        document.getElementById("chat-form").onsubmit = e => {
+            e.preventDefault();
+            const inp = document.getElementById("chat-input"), txt = inp.value.trim(); if (!txt) return;
+            const msg = { sender: user.username, text: txt, ts: Date.now() };
+            if (db && isOnline) push(ref(db, `${DB_ROOT}/chat`), msg); else { chat.push(msg); renderChat(); }
+            inp.value = "";
+        };
+
+        document.getElementById("notes-form").onsubmit = e => {
+            e.preventDefault(); if (!activeNoteId) return;
+            const val = document.getElementById("notes-input").value.trim();
+            notes[activeNoteId] = val; renderNotesPreview(activeNoteId);
+            if (db && isOnline) set(ref(db, `${DB_ROOT}/notes/${activeNoteId}`), val || null);
+            renderMatrix(); toast("Note saved");
+        };
+
+        document.getElementById("modal-tabs").onclick = e => {
+            const b = e.target.closest("button[data-mtab]"); if (!b) return;
+            document.querySelectorAll(".mtab-btn").forEach(x => x.className = `mtab-btn ${x.classList.contains("admin-only") ? "admin-only" : ""} px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white`);
+            b.className = `mtab-btn ${b.classList.contains("admin-only") ? "admin-only" : ""} px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300`;
+            document.querySelectorAll(".mtab-pane").forEach(p => p.classList.add("hidden"));
+            document.getElementById(`mtab-${b.dataset.mtab}`).classList.remove("hidden");
+        };
+
+        document.getElementById("pass-form").onsubmit = async e => {
+            e.preventDefault();
+            const c = document.getElementById("p-cur").value, n1 = document.getElementById("p-new").value, n2 = document.getElementById("p-cnf").value;
+            if (n1 !== n2) return toast("Passcodes mismatch", "err");
+            if (!authStore?.[user.username] || authStore[user.username].hash !== await sha256(c)) return toast("Wrong current passcode", "err");
+            const nh = await sha256(n1);
+            if (db && isOnline) await update(ref(db), { [`${DB_ROOT}/auth/${user.username}/hash`]: nh });
+            closeModal("account-modal"); toast("Passcode updated");
+        };
+
+        document.getElementById("adm-broadcast-form").onsubmit = e => { e.preventDefault(); setBroadcast(document.getElementById("adm-broadcast-in").value.trim()); };
+        document.getElementById("adm-bonus-form").onsubmit = e => {
+            e.preventDefault();
+            const title = document.getElementById("adm-bonus-in").value.trim(); if (!title) return;
+            const id = `CB${Date.now().toString().slice(-4)}`, code = `BON${String(4 + Object.keys(customBonus).length).padStart(2, "0")}`;
+            const item = { id, code, title, group: "social", createdAt: Date.now() };
+            customBonus[id] = item;
+            if (db && isOnline) set(ref(db, `${DB_ROOT}/customBonus/${id}`), item);
+            document.getElementById("adm-bonus-in").value = ""; renderAll(); toast(`Added ${code}`);
+        };
+
+        document.getElementById("import-json-in").onchange = e => {
+            const f = e.target.files[0]; if (!f) return;
+            const r = new FileReader();
+            r.onload = () => {
+                try {
+                    const d = JSON.parse(r.result); if (!d.progress) throw 0;
+                    progress = d.progress; dibs = d.dibs || {}; notes = d.notes || {};
+                    if (db && isOnline) { set(ref(db, `${DB_ROOT}/progress`), progress); set(ref(db, `${DB_ROOT}/dibs`), dibs); set(ref(db, `${DB_ROOT}/notes`), notes); }
+                    renderAll(); toast("Imported JSON");
+                } catch { toast("Invalid JSON", "err"); }
+            };
+            r.readAsText(f);
+        };
+
+        // Keyboard Shortcuts
+        document.addEventListener("keydown", e => {
+            if (!user) return;
+            const tag = document.activeElement.tagName;
+            if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") { if (e.key === "Escape") document.activeElement.blur(); return; }
+            if (e.key === "/") { e.preventDefault(); document.getElementById("search-input").focus(); }
+            else if (e.key === "?") openModal("shortcuts-modal");
+            else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); doUndo(); }
+            else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); doRedo(); }
+            else if (e.key === "Escape") {
+                ["account-modal", "shortcuts-modal"].forEach(closeModal);
+                ["drawer-chat", "drawer-activity", "drawer-notes"].forEach(closeDrawer);
+            }
+        });
+
+        // Countdown
+        function tickCountdown() {
+            const diff = Math.max(0, new Date("2026-12-31T23:59:59").getTime() - Date.now());
+            const d = Math.floor(diff / 86400000), h = Math.floor((diff % 86400000) / 3600000), m = Math.floor((diff % 3600000) / 60000);
+            document.getElementById("kpi-countdown").textContent = `${d}d ${h}h ${m}m`;
+        }
+
+        window.addEventListener("load", () => {
+            drawCaptcha();
+            initFirebase();
+            tickCountdown();
+            setInterval(tickCountdown, 15000);
+            const raw = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
+            if (raw) {
+                try {
+                    const p = JSON.parse(raw);
+                    if (p && MEMBERS.includes(p.username) && (!p.exp || Date.now() < p.exp)) { user = p; enterApp(); }
+                } catch {}
+            }
+        });
+    </script>
+</body>
+</html>
